@@ -57,6 +57,7 @@ cur_tick:       .skip 4
 
 _start:
     call    read_all_input
+    call    parse_input
 
     movq    $SYS_EXIT, %rax
     xorq    %rdi, %rdi
@@ -91,6 +92,151 @@ read_all_input:
 
 3:
     movb    $0, (%rbx, %r12)            # null-terminate buffer
+    popq    %r12
+    popq    %rbx
+    ret
+
+# -----------------------------------------------------------------------------
+# skip_spaces: Advances %rsi past ' ' characters.
+# -----------------------------------------------------------------------------
+skip_spaces:
+1:
+    cmpb    $' ', (%rsi)
+    jne     2f
+    incq    %rsi
+    jmp     1b
+2:
+    ret
+
+# -----------------------------------------------------------------------------
+# parse_uint: Parses non-negative decimal integer at %rsi into %eax, advancing %rsi.
+# -----------------------------------------------------------------------------
+parse_uint:
+    xorl    %eax, %eax
+1:
+    movzbl  (%rsi), %ecx
+    subl    $'0', %ecx
+    cmpl    $9, %ecx
+    ja      2f
+    imull   $10, %eax, %eax
+    addl    %ecx, %eax
+    incq    %rsi
+    jmp     1b
+2:
+    ret
+
+# -----------------------------------------------------------------------------
+# parse_input: Parses the 3 station rules and 1..10 order specifications.
+# -----------------------------------------------------------------------------
+parse_input:
+    pushq   %rbx
+    pushq   %r12
+
+    leaq    in_buf(%rip), %rsi
+    leaq    stations(%rip), %rbx
+    xorl    %r12d, %r12d                # station index s = 0..2
+
+parse_rules_loop:
+    cmpl    $3, %r12d
+    jge     parse_orders_init
+
+    call    skip_spaces
+    movzbl  (%rsi), %eax
+
+    cmpl    $'F', %eax
+    je      rule_is_first
+    cmpl    $'Q', %eax
+    je      rule_is_quick
+
+    # Must be TURNS-q
+    movl    $RULE_TURNS, 0(%rbx)
+    addq    $6, %rsi                    # skip "TURNS-"
+    movzbl  (%rsi), %ecx
+    subl    $'0', %ecx
+    movl    %ecx, 4(%rbx)               # q
+    jmp     advance_past_rule
+
+rule_is_first:
+    movl    $RULE_FIRST, 0(%rbx)
+    movl    $0, 4(%rbx)
+    jmp     advance_past_rule
+
+rule_is_quick:
+    movl    $RULE_QUICK, 0(%rbx)
+    movl    $0, 4(%rbx)
+
+advance_past_rule:
+    movl    $-1, 8(%rbx)                # active_order = -1
+    movl    $0, 12(%rbx)                # turn_used = 0
+    movl    $-1, 16(%rbx)               # pending_requeue = -1
+    movl    $0, 20(%rbx)                # q_len = 0
+
+1:
+    movzbl  (%rsi), %eax
+    cmpl    $' ', %eax
+    je      2f
+    cmpl    $'\n', %eax
+    je      2f
+    cmpl    $'\r', %eax
+    je      2f
+    testl   %eax, %eax
+    jz      2f
+    incq    %rsi
+    jmp     1b
+2:
+    addq    $STATION_SIZE, %rbx
+    incl    %r12d
+    jmp     parse_rules_loop
+
+parse_orders_init:
+    leaq    orders(%rip), %rbx
+    xorl    %r12d, %r12d                # order count
+
+parse_orders_loop:
+    call    skip_spaces
+    movzbl  (%rsi), %eax
+    cmpl    $'\n', %eax
+    je      parse_done
+    cmpl    $'\r', %eax
+    je      parse_done
+    testl   %eax, %eax
+    jz      parse_done
+
+    # Order ID and initial flags
+    movb    %al, 0(%rbx)                # id
+    movb    $0, 1(%rbx)                 # in_station = 0
+    movb    $0, 2(%rbx)                 # pending_enter = 0
+    addq    $2, %rsi                    # skip ID and '-'
+
+    # arrival
+    call    parse_uint
+    movl    %eax, 4(%rbx)
+    incq    %rsi                        # skip '-'
+
+    # prep
+    call    parse_uint
+    movl    %eax, 8(%rbx)
+    incq    %rsi                        # skip '-'
+
+    # cook
+    call    parse_uint
+    movl    %eax, 12(%rbx)
+    incq    %rsi                        # skip '-'
+
+    # plate
+    call    parse_uint
+    movl    %eax, 16(%rbx)
+
+    movl    $-1, 20(%rbx)               # cur_station = -1
+    movl    $0, 24(%rbx)                # entry_time = 0
+    movl    $0, 28(%rbx)                # serve_time = 0
+
+    addq    $ORDER_SIZE, %rbx
+    incl    %r12d
+    jmp     parse_orders_loop
+
+parse_done:
+    movl    %r12d, num_orders(%rip)
     popq    %r12
     popq    %rbx
     ret
