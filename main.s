@@ -50,7 +50,7 @@ read_all_input:
     pushq   %r12
 
     leaq    in_buf(%rip), %rbx
-    xorq    %r12, %r12                
+    xorq    %r12, %r12                 
 
 1:
     movq    $(IN_BUF_SIZE - 1), %rdx
@@ -70,7 +70,7 @@ read_all_input:
     jne     1b
 
 3:
-    movb    $0, (%rbx, %r12)            
+    movb    $0, (%rbx, %r12)           
     popq    %r12
     popq    %rbx
     ret
@@ -135,10 +135,10 @@ rule_is_quick:
     movl    $0, 4(%rbx)
 
 advance_past_rule:
-    movl    $-1, 8(%rbx)               
-    movl    $0, 12(%rbx)               
-    movl    $-1, 16(%rbx)              
-    movl    $0, 20(%rbx)               
+    movl    $-1, 8(%rbx)                
+    movl    $0, 12(%rbx)                
+    movl    $-1, 16(%rbx)               
+    movl    $0, 20(%rbx)                
 
 1:
     movzbl  (%rsi), %eax
@@ -159,7 +159,7 @@ advance_past_rule:
 
 parse_orders_init:
     leaq    orders(%rip), %rbx
-    xorl    %r12d, %r12d               
+    xorl    %r12d, %r12d                
 
 parse_orders_loop:
     call    skip_spaces
@@ -171,15 +171,15 @@ parse_orders_loop:
     testl   %eax, %eax
     jz      parse_done
 
-    movb    %al, 0(%rbx)                
-    movb    $0, 1(%rbx)                 
-    movb    $0, 2(%rbx)                 
-    addq    $2, %rsi                    
+    movb    %al, 0(%rbx)               
+    movb    $0, 1(%rbx)                
+    movb    $0, 2(%rbx)                
+    addq    $2, %rsi                   
 
     # arrival
     call    parse_uint
     movl    %eax, 4(%rbx)
-    incq    %rsi                        
+    incq    %rsi                       
 
     # prep
     call    parse_uint
@@ -195,9 +195,9 @@ parse_orders_loop:
     call    parse_uint
     movl    %eax, 16(%rbx)
 
-    movl    $-1, 20(%rbx)               
-    movl    $0, 24(%rbx)                
-    movl    $0, 28(%rbx)                
+    movl    $-1, 20(%rbx)              
+    movl    $0, 24(%rbx)               
+    movl    $0, 28(%rbx)               
 
     addq    $ORDER_SIZE, %rbx
     incl    %r12d
@@ -209,11 +209,12 @@ parse_done:
     popq    %rbx
     ret
 
+
 queue_push:
     leaq    stations(%rip), %rax
     movslq  %edi, %rcx
-    shlq    $5, %rcx                    
-    addq    %rcx, %rax                  
+    shlq    $5, %rcx                  
+    addq    %rcx, %rax                
 
     movl    20(%rax), %edx              
     leaq    station_queues(%rip), %rcx
@@ -224,26 +225,26 @@ queue_push:
     movb    %sil, (%rcx, %r8)           
 
     incl    %edx
-    movl    %edx, 20(%rax)              
+    movl    %edx, 20(%rax)             
     ret
 
 queue_pop_front:
     leaq    stations(%rip), %rcx
     movslq  %edi, %rdx
-    shlq    $5, %rdx                    
-    addq    %rdx, %rcx                  
+    shlq    $5, %rdx                   
+    addq    %rdx, %rcx                 
 
     leaq    station_queues(%rip), %rdx
     movslq  %edi, %r8
-    shlq    $4, %r8                     
+    shlq    $4, %r8
     addq    %r8, %rdx                   
 
-    movzbl  0(%rdx), %eax
-    movl    20(%rcx), %r8d
+    movzbl  0(%rdx), %eax              
+    movl    20(%rcx), %r8d             
     decl    %r8d
-    movl    %r8d, 20(%rcx)              
+    movl    %r8d, 20(%rcx)             
 
-    xorl    %r9d, %r9d
+    xorl    %r9d, %r9d                 
 1:
     cmpl    %r8d, %r9d
     jge     2f
@@ -261,29 +262,28 @@ run_simulation:
     pushq   %r13
     pushq   %r14
     pushq   %r15
-    subq    $16, %rsp                  
+    subq    $16, %rsp                   
 
     leaq    orders(%rip), %rbx          
     leaq    stations(%rip), %r12        
     movl    num_orders(%rip), %r13d     
-    xorl    %r14d, %r14d
-    xorl    %r15d, %r15d
+    xorl    %r14d, %r14d                
+    xorl    %r15d, %r15d                
 
 sim_tick_loop:
     cmpl    %r13d, %r15d
     jge     sim_done
 
-
     xorl    %ecx, %ecx                  
 step1_order_loop:
     cmpl    %r13d, %ecx
-    jge     step2_select_and_process
+    jge     step1_requeue
 
     movslq  %ecx, %rax
-    shlq    $5, %rax                   
-    leaq    (%rbx, %rax), %rdx         
+    shlq    $5, %rax                    
+    leaq    (%rbx, %rax), %rdx          
 
-    cmpl    $-1, 20(%rdx)              
+    cmpl    $-1, 20(%rdx)               
     jne     step1_check_pending
 
     cmpl    %r14d, 4(%rdx)              
@@ -306,20 +306,43 @@ found_first_station:
     movb    $1, 2(%rdx)                
 
 step1_check_pending:
-    cmpb    $0, 2(%rdx)                 
+    cmpb    $0, 2(%rdx)                
     je      step1_next_order
 
-    movb    $0, 2(%rdx)                
-    movb    $1, 1(%rdx)                
+    movb    $0, 2(%rdx)                 
+    movb    $1, 1(%rdx)                 
     pushq   %rcx
-    movl    20(%rdx), %edi
-    movl    %ecx, %esi    
+    movl    20(%rdx), %edi              
+    movl    %ecx, %esi                  
     call    queue_push
     popq    %rcx
 
 step1_next_order:
     incl    %ecx
     jmp     step1_order_loop
+
+step1_requeue:
+    xorl    %ecx, %ecx                  
+step1_requeue_loop:
+    cmpl    $3, %ecx
+    jge     step2_select_and_process
+
+    movslq  %ecx, %rax
+    shlq    $5, %rax
+    leaq    (%r12, %rax), %rdx          
+    movl    16(%rdx), %esi              
+    cmpl    $-1, %esi
+    je      step1_requeue_next
+
+    movl    $-1, 16(%rdx)               
+    pushq   %rcx
+    movl    %ecx, %edi                  
+    call    queue_push
+    popq    %rcx
+
+step1_requeue_next:
+    incl    %ecx
+    jmp     step1_requeue_loop
 
 step2_select_and_process:
     xorl    %ecx, %ecx                  
@@ -330,53 +353,50 @@ step2_station_loop:
 
     movslq  %ecx, %rax
     shlq    $5, %rax
-    leaq    (%r12, %rax), %rdx          
-    movl    0(%rdx), %eax               
+    leaq    (%r12, %rax), %rdx         
+    movl    0(%rdx), %eax              
 
     cmpl    $RULE_FIRST, %eax
     je      select_first
     cmpl    $RULE_QUICK, %eax
     je      select_quick
-
-
-    movl    $-1, %edi
-    jmp     station_chosen
+    jmp     select_turns
 
 select_first:
     movl    8(%rdx), %edi               
     cmpl    $-1, %edi
     jne     station_chosen
 
-    movl    $-1, %edi
-    movl    $0x7fffffff, %r8d          
-    xorl    %r9d, %r9d                 
+    movl    $-1, %edi                   
+    movl    $0x7fffffff, %r8d           
+    xorl    %r9d, %r9d                  
 1:
     cmpl    %r13d, %r9d
     jge     2f
     movslq  %r9d, %rax
     shlq    $5, %rax
-    leaq    (%rbx, %rax), %r10         
-    cmpb    $0, 1(%r10)                
+    leaq    (%rbx, %rax), %r10          
+    cmpb    $0, 1(%r10)                 
     je      3f
-    cmpl    %ecx, 20(%r10)   
+    cmpl    %ecx, 20(%r10)              
     jne     3f
     movl    24(%r10), %r11d             
     cmpl    %r8d, %r11d
-    jge     3f         
+    jge     3f
     movl    %r11d, %r8d
     movl    %r9d, %edi
 3:
     incl    %r9d
     jmp     1b
 2:
-    movl    %edi, 8(%rdx)               
+    movl    %edi, 8(%rdx)
     jmp     station_chosen
 
 select_quick:
-    movl    $-1, %edi                  
-    movl    $0x7fffffff, %r8d          
-    movl    $0x7fffffff, %r9d          
-    xorl    %r10d, %r10d               
+    movl    $-1, %edi                   
+    movl    $0x7fffffff, %r8d           
+    movl    $0x7fffffff, %r9d           
+    xorl    %r10d, %r10d                
 1:
     cmpl    %r13d, %r10d
     jge     station_chosen
@@ -385,7 +405,7 @@ select_quick:
     leaq    (%rbx, %rax), %r11          
     cmpb    $0, 1(%r11)                 
     je      3f
-    cmpl    %ecx, 20(%r11)              
+    cmpl    %ecx, 20(%r11)             
     jne     3f
 
     movslq  %ecx, %rax
@@ -405,20 +425,32 @@ select_quick:
     incl    %r10d
     jmp     1b
 
+select_turns:
+    cmpl    $0, 20(%rdx)                
+    je      1f
+    leaq    station_queues(%rip), %rax
+    movslq  %ecx, %r8
+    shlq    $4, %r8  
+    addq    %r8, %rax
+    movzbl  0(%rax), %edi               
+    jmp     station_chosen
+1:
+    movl    $-1, %edi
+
 station_chosen:
     movslq  %ecx, %rax
-    movl    %edi, (%rsp, %rax, 4)       
+    movl    %edi, (%rsp, %rax, 4)      
 
     leaq    timelines(%rip), %r8
     movslq  %ecx, %rax
-    shlq    $10, %rax                  
+    shlq    $10, %rax
     addq    %rax, %r8
-    movslq  %r14d, %r9                  
+    movslq  %r14d, %r9                 
 
     cmpl    $-1, %edi
     jne     record_active_dish
 
-    movb    $'.', (%r8, %r9)            
+    movb    $'.', (%r8, %r9)          
     jmp     step2_next_station
 
 record_active_dish:
@@ -429,52 +461,64 @@ record_active_dish:
     movb    %al, (%r8, %r9)             
 
     movslq  %ecx, %rax
-    decl    8(%r10, %rax, 4)            
+    decl    8(%r10, %rax, 4)           
 
 step2_next_station:
     incl    %ecx
     jmp     step2_station_loop
 
-   
+ 
 step4_completions:
-    xorl    %ecx, %ecx                  
+    xorl    %ecx, %ecx                 
 
 step4_station_loop:
     cmpl    $3, %ecx
     jge     step5_advance_tick
 
     movslq  %ecx, %rax
-    movl    (%rsp, %rax, 4), %edi       
+    movl    (%rsp, %rax, 4), %edi      
     cmpl    $-1, %edi
     je      step4_next_station
 
     movslq  %edi, %rax
     shlq    $5, %rax
-    leaq    (%rbx, %rax), %rdx          
+    leaq    (%rbx, %rax), %rdx         
     movslq  %ecx, %rax
     shlq    $5, %rax
-    leaq    (%r12, %rax), %r8          
+    leaq    (%r12, %rax), %r8           
 
     movslq  %ecx, %rax
     movl    8(%rdx, %rax, 4), %r9d     
     movl    0(%r8), %r10d              
 
     testl   %r9d, %r9d
-    jnz     step4_next_station
+    jnz     step4_not_finished
 
-    movb    $0, 1(%rdx)                 
+    movb    $0, 1(%rdx)               
 
     cmpl    $RULE_FIRST, %r10d
     jne     1f
-    movl    $-1, 8(%r8)                 
+    movl    $-1, 8(%r8)                
+    jmp     2f
 1:
+    cmpl    $RULE_TURNS, %r10d
+    jne     2f
+    movl    $0, 12(%r8)                 
+    pushq   %rcx
+    pushq   %rdx
+    movl    %ecx, %edi
+    call    queue_pop_front
+    popq    %rdx
+    popq    %rcx
+
+2:
     movl    %ecx, %r9d
     incl    %r9d
 find_next_station:
     cmpl    $3, %r9d
     jge     order_completely_served
     movslq  %r9d, %rax
-    movl    8(%rdx, %rax, 4), %r11d    
+    movl    8(%rdx, %rax, 4), %r11d     
     testl   %r11d, %r11d
     jnz     schedule_next_station
     incl    %r9d
@@ -484,23 +528,46 @@ schedule_next_station:
     movl    %r9d, 20(%rdx)              
     movl    %r14d, %eax
     incl    %eax
-    movl    %eax, 24(%rdx)              
+    movl    %eax, 24(%rdx)             
     movb    $1, 2(%rdx)                 
     jmp     step4_next_station
 
 order_completely_served:
-    movl    $3, 20(%rdx) 
+    movl    $3, 20(%rdx)               
     movl    %r14d, %eax
     incl    %eax
     movl    %eax, 28(%rdx)              
     incl    %r15d                      
+    jmp     step4_next_station
+
+step4_not_finished:
+    cmpl    $RULE_TURNS, %r10d
+    jne     step4_next_station
+
+    movl    12(%r8), %r9d              
+    incl    %r9d
+    cmpl    4(%r8), %r9d               
+    jl      save_turn_used
+
+    movl    $0, 12(%r8)                
+    pushq   %rcx
+    pushq   %r8
+    movl    %ecx, %edi
+    call    queue_pop_front             
+    popq    %r8
+    popq    %rcx
+    movl    %eax, 16(%r8)              
+    jmp     step4_next_station
+
+save_turn_used:
+    movl    %r9d, 12(%r8)
 
 step4_next_station:
     incl    %ecx
     jmp     step4_station_loop
 
 step5_advance_tick:
-    incl    %r14d                       
+    incl    %r14d                      
     jmp     sim_tick_loop
 
 sim_done:
